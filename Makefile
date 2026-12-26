@@ -19,7 +19,7 @@ MIGRATE := $(BIN_DIR)/migrate
 
 MYSQL_HOST ?= 127.0.0.1
 MYSQL_PORT ?= 3307
-MYSQL_DATABASE ?= seckill
+MYSQL_DATABASE ?= amadeus_gate
 MYSQL_PASSWORD ?= $(MYSQL_ROOT_PASSWORD)
 MYSQL_USER ?= root
 
@@ -35,7 +35,7 @@ TOOL_GOLANGCI := github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.12.2
 TOOL_GOIMPORTS := golang.org/x/tools/cmd/goimports@v0.49.0
 TOOL_MIGRATE := github.com/golang-migrate/migrate/v4/cmd/migrate@v4.19.1
 
-.PHONY: help tools up down logs ps migrate migrate-down migrate-force migrate-create fmt fmt-check vet golangci-lint lint test build tidy seed warmup run loadtest
+.PHONY: help tools up down logs ps migrate migrate-down migrate-force migrate-create fmt fmt-check vet golangci-lint lint test build tidy seed run-gateway run-mock run-worker loadtest
 
 help: ## 列出可用目标
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -100,14 +100,17 @@ build: ## 编译全部包
 tidy: ## 整理依赖
 	$(GO) mod tidy
 
-seed: ## 造测试数据（里程碑 A 后续实现）
-	@echo "目标 '$@' 尚未实现（里程碑 A 后续）" >&2
+seed: ## 初始化演示账号、钱包余额、Agent API Key 与 Mock 模型
+	$(GO) run ./cmd/seed
 
-warmup: ## 预热活动库存到 Redis（里程碑 B）
-	@echo "目标 '$@' 尚未实现（里程碑 B）" >&2
+run-gateway: ## 启动 AmadeusGate 热路径网关 (:8080)
+	$(GO) run ./cmd/gateway
 
-run: ## 本地运行服务（里程碑 A 后续实现）
-	@echo "目标 '$@' 尚未实现（里程碑 A 后续）" >&2
+run-mock: ## 启动内置 OpenAI 兼容 Mock LLM 上游 (:8090)
+	$(GO) run ./cmd/mock-llm
 
-loadtest: ## k6 压测（里程碑 C）
-	@echo "目标 '$@' 尚未实现（里程碑 C）" >&2
+run-worker: ## 启动异步账本与 ZSET 回收 Worker (M3 实现)
+	@echo "目标 '$@' 将在 M3 落地" >&2
+
+loadtest: ## k6 压测（V0 / V2 对比）
+	@echo "目标 '$@' 请运行 k6/ 下的压测脚本" >&2

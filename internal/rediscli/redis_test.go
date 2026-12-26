@@ -3,7 +3,7 @@ package rediscli
 import (
 	"testing"
 
-	"github.com/Shinonome-Ryoko14/Distributed-Seckill/internal/config"
+	"github.com/Shinonome-Ryoko14/amadeus-gate/internal/config"
 )
 
 func TestNewDisablesRetriesAndSetsIOTimeout(t *testing.T) {

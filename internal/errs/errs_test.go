@@ -12,6 +12,7 @@ func TestNewCarriesBusinessContract(t *testing.T) {
 
 	if err == nil {
 		t.Fatal("New returned nil")
+		return
 	}
 	if err.Code != CodeInvalidParam {
 		t.Errorf("Code = %d, want %d", err.Code, CodeInvalidParam)
@@ -52,11 +53,12 @@ func TestWrapKeepsCauseChain(t *testing.T) {
 }
 
 func TestFromPassesThroughAppError(t *testing.T) {
-	orig := New(CodeUserNotFound, "no such user", http.StatusNotFound)
+	orig := New(CodeAPIKeyNotFound, "no such api key", http.StatusNotFound)
 
 	got := From(orig)
 	if got == nil {
 		t.Fatal("From(AppError) returned nil")
+		return
 	}
 	if got.Code != orig.Code || got.Message != orig.Message || got.HTTPStatus != orig.HTTPStatus {
 		t.Errorf("From(AppError) = %+v, want to preserve %+v", got, orig)
@@ -69,6 +71,7 @@ func TestFromWrapsUnknownAsInternal(t *testing.T) {
 
 	if got == nil {
 		t.Fatal("From(plain error) returned nil")
+		return
 	}
 	if got.Code != CodeInternal {
 		t.Errorf("Code = %d, want %d", got.Code, CodeInternal)
@@ -90,24 +93,37 @@ func TestFromNilIsNil(t *testing.T) {
 	}
 }
 
-// TestW2DomainCodes 守住 W2 错误码的号段与唯一性：3xxxx 订单域、4xxxx 秒杀域。
-// 新增错误码时如果复制粘贴漏改数值，这里会失败。
-func TestW2DomainCodes(t *testing.T) {
+// TestDomainCodeRanges 守住各领域错误码号段与唯一性。
+func TestDomainCodeRanges(t *testing.T) {
 	cases := []struct {
 		name string
 		code Code
 		min  Code
 		max  Code
 	}{
-		{"CodeOrderInvalid", CodeOrderInvalid, 30000, 39999},
-		{"CodeOrderNotFound", CodeOrderNotFound, 30000, 39999},
-		{"CodeSoldOut", CodeSoldOut, 30000, 39999},
-		{"CodeAlreadyBought", CodeAlreadyBought, 30000, 39999},
-		{"CodeOrderActivityNotOpen", CodeOrderActivityNotOpen, 30000, 39999},
-		{"CodeSeckillInvalid", CodeSeckillInvalid, 40000, 49999},
-		{"CodeActivityNotOpen", CodeActivityNotOpen, 40000, 49999},
-		{"CodeSeckillSoldOut", CodeSeckillSoldOut, 40000, 49999},
-		{"CodeSeckillAlreadyBought", CodeSeckillAlreadyBought, 40000, 49999},
+		{"CodeInvalidParam", CodeInvalidParam, 10000, 19999},
+		{"CodeUserExists", CodeUserExists, 10000, 19999},
+		{"CodeLoginFailed", CodeLoginFailed, 10000, 19999},
+		{"CodeAPIKeyNotFound", CodeAPIKeyNotFound, 10000, 19999},
+		{"CodeAPIKeyRevoked", CodeAPIKeyRevoked, 10000, 19999},
+		{"CodeAPIKeyInvalid", CodeAPIKeyInvalid, 10000, 19999},
+		{"CodeModelNotFound", CodeModelNotFound, 20000, 29999},
+		{"CodeModelInvalid", CodeModelInvalid, 20000, 29999},
+		{"CodeModelExists", CodeModelExists, 20000, 29999},
+		{"CodeModelDisabled", CodeModelDisabled, 20000, 29999},
+		{"CodeLedgerInvalid", CodeLedgerInvalid, 30000, 39999},
+		{"CodeWalletNotFound", CodeWalletNotFound, 30000, 39999},
+		{"CodeInsufficientBalance", CodeInsufficientBalance, 30000, 39999},
+		{"CodeKeyBudgetExceeded", CodeKeyBudgetExceeded, 30000, 39999},
+		{"CodeDuplicateEvent", CodeDuplicateEvent, 30000, 39999},
+		{"CodeQuotaInvalid", CodeQuotaInvalid, 40000, 49999},
+		{"CodeQuotaInsufficient", CodeQuotaInsufficient, 40000, 49999},
+		{"CodeQuotaKeyBudgetExceeded", CodeQuotaKeyBudgetExceeded, 40000, 49999},
+		{"CodeRateLimited", CodeRateLimited, 40000, 49999},
+		{"CodeReservationNotFound", CodeReservationNotFound, 40000, 49999},
+		{"CodeUpstreamUnavailable", CodeUpstreamUnavailable, 40000, 49999},
+		{"CodeInternal", CodeInternal, 50000, 59999},
+		{"CodeUnauthorized", CodeUnauthorized, 50000, 59999},
 	}
 
 	seen := make(map[Code]string, len(cases))

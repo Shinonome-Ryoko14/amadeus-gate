@@ -10,9 +10,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/Shinonome-Ryoko14/Distributed-Seckill/internal/ctxkey"
-	"github.com/Shinonome-Ryoko14/Distributed-Seckill/internal/errs"
-	"github.com/Shinonome-Ryoko14/Distributed-Seckill/internal/jwt"
+	"github.com/Shinonome-Ryoko14/amadeus-gate/internal/ctxkey"
+	"github.com/Shinonome-Ryoko14/amadeus-gate/internal/errs"
+	"github.com/Shinonome-Ryoko14/amadeus-gate/internal/jwt"
 )
 
 func newPrivateRouter(manager *jwt.Manager, nextCalled *bool) *gin.Engine {
