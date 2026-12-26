@@ -18,7 +18,7 @@ const (
 	defaultLogLevel          = "info"
 	defaultMySQLHost         = "127.0.0.1"
 	defaultMySQLPort         = "3307"
-	defaultMySQLDatabase     = "seckill"
+	defaultMySQLDatabase     = "amadeus_gate"
 	defaultMySQLUser         = "root"
 	defaultMaxOpenConns      = 20
 	defaultMaxIdleConns      = 10
@@ -27,19 +27,50 @@ const (
 	defaultMySQLDialTimeout  = 3 * time.Second
 	defaultMySQLReadTimeout  = 5 * time.Second
 	defaultMySQLWriteTimeout = 5 * time.Second
-	defaultJWTIssuer         = "distributed-seckill"
+	defaultJWTIssuer         = "amadeus-gate"
 	minJWTSecretBytes        = 32
 	defaultRedisAddr         = "127.0.0.1:6379"
 	defaultRedisDB           = 0
+	defaultModelCacheTTL     = 5 * time.Minute
+	defaultModelCacheNullTTL = time.Minute
+	defaultLeaseTTL          = 120 * time.Second
+	defaultReclaimInterval   = time.Second
+	defaultKafkaBrokers      = "127.0.0.1:9092"
+	defaultKafkaUsageTopic   = "amadeus-usage-events"
+	defaultKafkaDLQTopic     = "amadeus-usage-events-dlq"
+	defaultKafkaGroup        = "amadeus-ledger-workers"
 )
 
-// Config 是全部服务的共享配置，具体服务通过环境变量覆盖默认值。
+// Config 是全部进程的共享配置，各进程通过环境变量覆盖默认值。
 type Config struct {
 	HTTP  HTTPConfig
 	Log   LogConfig
 	MySQL MySQLConfig
 	Redis RedisConfig
 	JWT   JWTConfig
+	Cache CacheConfig
+	Quota QuotaConfig
+	Kafka KafkaConfig
+}
+
+// CacheConfig 是模型目录 Cache Aside 缓存配置。
+type CacheConfig struct {
+	ModelTTL     time.Duration
+	ModelNullTTL time.Duration
+}
+
+// QuotaConfig 是配额预冻结租约与超时回收配置。
+type QuotaConfig struct {
+	DefaultLeaseTTL time.Duration
+	ReclaimInterval time.Duration
+}
+
+// KafkaConfig 是 Kafka 异步账本配置。
+type KafkaConfig struct {
+	Brokers       []string
+	UsageTopic    string
+	DLQTopic      string
+	ConsumerGroup string
 }
 
 // HTTPConfig 是 HTTP 服务监听配置。
@@ -147,6 +178,51 @@ func load(lookup func(string) string) (*Config, error) {
 		return nil, fmt.Errorf("JWT_SECRET must be at least %d bytes, got %d", minJWTSecretBytes, len(secret))
 	}
 
+	modelTTL, err := envDuration(lookup, "MODEL_CACHE_TTL", defaultModelCacheTTL)
+	if err != nil {
+		return nil, err
+	}
+	modelNullTTL, err := envDuration(lookup, "MODEL_CACHE_NULL_TTL", defaultModelCacheNullTTL)
+	if err != nil {
+		return nil, err
+	}
+	if modelTTL <= 0 {
+		return nil, fmt.Errorf("MODEL_CACHE_TTL must be > 0, got %s", modelTTL)
+	}
+	if modelNullTTL <= 0 {
+		return nil, fmt.Errorf("MODEL_CACHE_NULL_TTL must be > 0, got %s", modelNullTTL)
+	}
+	if modelNullTTL > modelTTL {
+		return nil, fmt.Errorf("MODEL_CACHE_NULL_TTL (%s) must not exceed MODEL_CACHE_TTL (%s)",
+			modelNullTTL, modelTTL)
+	}
+
+	leaseTTL, err := envDuration(lookup, "DEFAULT_LEASE_TTL", defaultLeaseTTL)
+	if err != nil {
+		return nil, err
+	}
+	if leaseTTL <= 0 {
+		return nil, fmt.Errorf("DEFAULT_LEASE_TTL must be > 0, got %s", leaseTTL)
+	}
+	reclaimInterval, err := envDuration(lookup, "RECLAIM_INTERVAL", defaultReclaimInterval)
+	if err != nil {
+		return nil, err
+	}
+	if reclaimInterval <= 0 {
+		return nil, fmt.Errorf("RECLAIM_INTERVAL must be > 0, got %s", reclaimInterval)
+	}
+
+	rawBrokers := env(lookup, "KAFKA_BROKERS", defaultKafkaBrokers)
+	var brokers []string
+	for _, b := range strings.Split(rawBrokers, ",") {
+		if trimmed := strings.TrimSpace(b); trimmed != "" {
+			brokers = append(brokers, trimmed)
+		}
+	}
+	if len(brokers) == 0 {
+		return nil, fmt.Errorf("KAFKA_BROKERS must not be empty")
+	}
+
 	dsn, err := mysqlDSN(lookup, dialTimeout, readTimeout, writeTimeout)
 	if err != nil {
 		return nil, fmt.Errorf("build mysql dsn: %w", err)
@@ -175,6 +251,20 @@ func load(lookup func(string) string) (*Config, error) {
 			Secret: secret,
 			TTL:    jwtTTL,
 			Issuer: env(lookup, "JWT_ISSUER", defaultJWTIssuer),
+		},
+		Cache: CacheConfig{
+			ModelTTL:     modelTTL,
+			ModelNullTTL: modelNullTTL,
+		},
+		Quota: QuotaConfig{
+			DefaultLeaseTTL: leaseTTL,
+			ReclaimInterval: reclaimInterval,
+		},
+		Kafka: KafkaConfig{
+			Brokers:       brokers,
+			UsageTopic:    env(lookup, "KAFKA_USAGE_TOPIC", defaultKafkaUsageTopic),
+			DLQTopic:      env(lookup, "KAFKA_DLQ_TOPIC", defaultKafkaDLQTopic),
+			ConsumerGroup: env(lookup, "KAFKA_CONSUMER_GROUP", defaultKafkaGroup),
 		},
 	}
 

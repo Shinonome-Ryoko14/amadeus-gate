@@ -22,4 +22,4 @@ formatters:
   settings:
     goimports:
       local-prefixes:
-        - github.com/Shinonome-Ryoko14/Distributed-Seckill
+        - github.com/Shinonome-Ryoko14/amadeus-gate

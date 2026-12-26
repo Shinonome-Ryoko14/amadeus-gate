@@ -9,7 +9,7 @@ import (
 	// 注册 database/sql 的 "mysql" 驱动。
 	_ "github.com/go-sql-driver/mysql"
 
-	"github.com/Shinonome-Ryoko14/Distributed-Seckill/internal/config"
+	"github.com/Shinonome-Ryoko14/amadeus-gate/internal/config"
 )
 
 // Open 建立 MySQL 连接池并做一次连通性探测。返回的 *sql.DB 由调用方负责 Close。

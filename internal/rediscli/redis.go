@@ -8,7 +8,7 @@ import (
 
 	"github.com/redis/go-redis/v9"
 
-	"github.com/Shinonome-Ryoko14/Distributed-Seckill/internal/config"
+	"github.com/Shinonome-Ryoko14/amadeus-gate/internal/config"
 )
 
 // ioTimeout 限制单次 Redis IO，避免缓存故障时请求被长时间拖住。

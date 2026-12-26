@@ -1,5 +1,5 @@
 // Package errs 定义业务错误码与可携带 HTTP 状态的 AppError。
-// 1xxxx 用户域，2xxxx 商品域，3xxxx 订单域，4xxxx 秒杀域，5xxxx 系统域
+// 1xxxx 账号与 API Key 域，2xxxx 模型目录域，3xxxx 钱包与账本域，4xxxx 配额闸门与代理域，5xxxx 系统域。
 package errs
 
 import (
@@ -8,14 +8,14 @@ import (
 	"net/http"
 )
 
-// Code 是业务错误码。0 表示成功；1xxxx 为用户域,2xxxx 为商品域,5xxxx 为系统域。
+// Code 是业务错误码。0 表示成功，1xxxx~5xxxx 按领域分段。
 type Code int
 
 // 业务错误码定义。
 const (
 	CodeOK Code = 0
 
-	// CodeInvalidParam 属于用户域，product 服务必须用2xxxx 号段。
+	// 账号与 API Key 域: 1xxxx
 	CodeInvalidParam Code = 10001
 	CodeUserExists   Code = 10002
 	// CodeUserNotFound 已停用：登录不再返回，避免用户名枚举；号段保留，勿复用。
@@ -25,27 +25,33 @@ const (
 	// Deprecated: 使用 CodeLoginFailed。
 	CodePasswordWrong Code = 10004
 	// CodeLoginFailed 表示登录失败，不区分用户不存在与密码错误。
-	CodeLoginFailed Code = 10005
+	CodeLoginFailed    Code = 10005
+	CodeAPIKeyNotFound Code = 10006
+	CodeAPIKeyRevoked  Code = 10007
+	CodeAPIKeyInvalid  Code = 10008
 
-	CodeProductNotFound  Code = 20001
-	CodeProductInvalid   Code = 20002
-	CodeActivityNotFound Code = 20003
-	CodeActivityInvalid  Code = 20004
+	// 模型目录域: 2xxxx
+	CodeModelNotFound Code = 20001
+	CodeModelInvalid  Code = 20002
+	CodeModelExists   Code = 20003
+	CodeModelDisabled Code = 20004
 
-	// 订单域: 3xxxx
-	CodeOrderInvalid  Code = 30001
-	CodeOrderNotFound Code = 30002
-	CodeSoldOut       Code = 30003
-	CodeAlreadyBought Code = 30004
-	// CodeOrderActivityNotOpen 表示活动不存在、未激活或不在秒杀时间窗内。
-	CodeOrderActivityNotOpen Code = 30005
+	// 钱包与账本域: 3xxxx
+	CodeLedgerInvalid       Code = 30001
+	CodeWalletNotFound      Code = 30002
+	CodeInsufficientBalance Code = 30003
+	CodeKeyBudgetExceeded   Code = 30004
+	CodeDuplicateEvent      Code = 30005
 
-	// 秒杀域: 4xxxx
-	CodeSeckillInvalid       Code = 40001
-	CodeActivityNotOpen      Code = 40002
-	CodeSeckillSoldOut       Code = 40003
-	CodeSeckillAlreadyBought Code = 40004
+	// 配额闸门与代理域: 4xxxx
+	CodeQuotaInvalid           Code = 40001
+	CodeQuotaInsufficient      Code = 40002
+	CodeQuotaKeyBudgetExceeded Code = 40003
+	CodeRateLimited            Code = 40004
+	CodeReservationNotFound    Code = 40005
+	CodeUpstreamUnavailable    Code = 40006
 
+	// 系统域: 5xxxx
 	CodeInternal     Code = 50000
 	CodeUnauthorized Code = 50001
 )

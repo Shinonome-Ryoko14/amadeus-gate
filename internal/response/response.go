@@ -6,7 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 
-	"github.com/Shinonome-Ryoko14/Distributed-Seckill/internal/errs"
+	"github.com/Shinonome-Ryoko14/amadeus-gate/internal/errs"
 )
 
 // Body 是所有接口的统一响应体。
@@ -30,8 +30,11 @@ func OK(w http.ResponseWriter, data any) {
 	JSON(w, http.StatusOK, Body{Code: errs.CodeOK, Message: "ok", Data: data})
 }
 
-// Fail 将任意 error 归一化为业务错误并写出；未知错误按 500 处理且不泄漏内部信息。
+// Fail 将任意 error 归一化为业务错误并写出；未知错误按 500 处理、记录 cause 且不泄漏内部信息。
 func Fail(w http.ResponseWriter, err error) {
 	appErr := errs.From(err)
+	if appErr.HTTPStatus >= http.StatusInternalServerError {
+		slog.Error("internal error response", "code", appErr.Code, "error", appErr.Error())
+	}
 	JSON(w, appErr.HTTPStatus, Body{Code: appErr.Code, Message: appErr.Message})
 }

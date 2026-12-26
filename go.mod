@@ -1,4 +1,4 @@
-module github.com/Shinonome-Ryoko14/Distributed-Seckill
+module github.com/Shinonome-Ryoko14/amadeus-gate
 
 go 1.25.0
 
@@ -9,6 +9,7 @@ require (
 	github.com/oklog/ulid/v2 v2.1.2
 	github.com/redis/go-redis/v9 v9.22.0
 	golang.org/x/crypto v0.55.0
+	golang.org/x/sync v0.22.0
 )
 
 require (

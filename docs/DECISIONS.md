@@ -201,3 +201,21 @@
   - 取消后恢复抢购资格：需要额外状态位或部分唯一索引，W2/W3 复杂度不值。
   - W2 直接上 Kafka 异步：属于里程碑 B，A 阶段需要保留同步基线用于压测对比。
 - **影响**: 确定 W2 的 API 与错误码；W3 取消逻辑不复原资格；B 阶段替换调用方式但事务边界不变。
+
+## ADR-0016: 项目升级为 AmadeusGate（AI Agent 防超刷配额闸门与双分录异步账本）
+
+- **日期**: 2026-12-26
+- **状态**: 已接受（supersedes 原秒杀业务外壳与 5 进程拓扑约定，继承全部基础设施与一致性 ADR）
+- **背景**: 原「高并发分布式秒杀系统」在 W2-3 阶段技术栈扎实，但电商秒杀在 GitHub 生态高度同质化、缺乏真实用户部署刚需；同时单人强拆 5 个 HTTP 微服务导致大量精力消耗在跨服务胶水代码上，开发进度偏慢。
+- **决策**:
+  1. **产品定位升级**：原地升级为 **AmadeusGate**（模块名 `github.com/Shinonome-Ryoko14/amadeus-gate`），聚焦 **AI Agent / LLM 高并发防超刷双层硬预算闸门 + 双分录异步计费账本**，对外采用「通用 `Reserve/Settle/Release` 原语 + Gateway 内置 OpenAI-Compatible 透明流式代理」双模交付。
+  2. **2 进程冷热分离拓扑**：收敛为 `cmd/gateway`（在线热路径 + 控制面 + `//go:embed` 薄运维台）与 `cmd/worker`（Kafka `franz-go` 异步落账 + 重试/DLQ + Redis ZSET 租约超时回补 + Worldline 对账器）两个可独立水平扩缩容的进程，另配 `cmd/mock-llm` 实现零 API 费用 30 秒体验。
+  3. **金额精度与防超支语义**：全链路采用整数 `BIGINT` 微美元（`1 USD = 1,000,000 micro-USD`）避免浮点漂移；支持「账户总钱包 + 单 Agent Key 硬预算与 RPM」双层隔离；OpenAI 代理按剩余可用额自动封顶 `max_tokens` 实现并发严格 `0.000000%` 超刷。
+  4. **一致性闭环**：`reserve.lua` 在同一次 Lua 原子执行中完成双层余额扣减与 `ZADD` 租约延时入队，杜绝 Gateway 崩溃导致的冻结资金泄漏；结算时先同步 ACK 写入 Kafka `amadeus-usage-events`，再执行幂等 `finalize.lua` 立即退还多余押金；Worker 消费写入 MySQL 时以 `usage_events.reservation_id` 唯一索引兜底精确一次落账，并幂等兜底清理 Redis 冻结态。
+  5. **干净重建初始 Schema**：未发布 v0.1 前直接以 6 表（`users` / `wallets` / `api_keys` / `models` / `usage_events` / `ledger_entries`）重建 `0001_init`，不背旧秒杀表历史包袱。
+- **理由**: 100% 保留并深化 Go/Gin/MySQL/Redis(Lua/ZSET/缓存三兄弟)/Kafka/Prometheus/k6 硬核技术栈，原地复用 80%+ 现有基础设施与测试模式，同时砍掉 50%+ 微服务胶水工作量并切入高需求开源赛道。
+- **被否方案**:
+  - 继续做传统电商秒杀：缺乏真实用户部署场景，难以冲击 GitHub 100+ Star。
+  - 新建空仓从零重写：浪费已打磨的 `internal/`、`user`、缓存装饰器与事务经验。
+  - 保留 5 进程 HTTP 微服务：单人开发胶水成本过高，且开源用户部署体验差。
+- **影响**: `go.mod` 与 `.golangci.yml` 模块路径切换；原 `services/{user,product,order}` 收拢演进至 `internal/domain/{auth,catalog,ledger}`；`harness_project.md` 升级为二八分层协作模式，总工期压缩为 4 周（M1–M4）。

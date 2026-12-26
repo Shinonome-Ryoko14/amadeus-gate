@@ -70,6 +70,15 @@ func TestLoadDefaults(t *testing.T) {
 	if cfg.Redis.Addr != defaultRedisAddr || cfg.Redis.Password != "" || cfg.Redis.DB != defaultRedisDB {
 		t.Errorf("Redis = %+v, want addr=%q db=%d", cfg.Redis, defaultRedisAddr, defaultRedisDB)
 	}
+	if cfg.Cache.ModelTTL != defaultModelCacheTTL || cfg.Cache.ModelNullTTL != defaultModelCacheNullTTL {
+		t.Errorf("Cache = %+v, want (%s,%s)", cfg.Cache, defaultModelCacheTTL, defaultModelCacheNullTTL)
+	}
+	if cfg.Quota.DefaultLeaseTTL != defaultLeaseTTL || cfg.Quota.ReclaimInterval != defaultReclaimInterval {
+		t.Errorf("Quota = %+v, want (%s,%s)", cfg.Quota, defaultLeaseTTL, defaultReclaimInterval)
+	}
+	if len(cfg.Kafka.Brokers) != 1 || cfg.Kafka.Brokers[0] != defaultKafkaBrokers {
+		t.Errorf("Kafka.Brokers = %v, want [%s]", cfg.Kafka.Brokers, defaultKafkaBrokers)
+	}
 }
 
 func TestLoadEnvOverride(t *testing.T) {
@@ -219,6 +228,9 @@ func TestLoadRejectsInvalidValues(t *testing.T) {
 		"zero max open":          {"JWT_SECRET": testJWTSecret, "MYSQL_MAX_OPEN_CONNS": "0"},
 		"negative max idle":      {"JWT_SECRET": testJWTSecret, "MYSQL_MAX_IDLE_CONNS": "-1"},
 		"zero conn max lifetime": {"JWT_SECRET": testJWTSecret, "MYSQL_CONN_MAX_LIFETIME": "0s"},
+		"null ttl > model ttl":   {"JWT_SECRET": testJWTSecret, "MODEL_CACHE_TTL": "1m", "MODEL_CACHE_NULL_TTL": "2m"},
+		"zero lease ttl":         {"JWT_SECRET": testJWTSecret, "DEFAULT_LEASE_TTL": "0s"},
+		"zero reclaim interval":  {"JWT_SECRET": testJWTSecret, "RECLAIM_INTERVAL": "0s"},
 	}
 	for name, env := range cases {
 		t.Run(name, func(t *testing.T) {

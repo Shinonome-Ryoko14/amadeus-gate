@@ -6,7 +6,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/Shinonome-Ryoko14/Distributed-Seckill/internal/config"
+	"github.com/Shinonome-Ryoko14/amadeus-gate/internal/config"
 )
 
 // New 按配置构建结构化 logger：format 为 text 时用文本，否则用 JSON。
